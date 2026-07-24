@@ -1,0 +1,13 @@
+package com.aurov.backend.repository;
+
+import com.aurov.backend.entity.WishlistItem;
+import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.List;
+import java.util.Optional;
+
+public interface WishlistItemRepository extends JpaRepository<WishlistItem, Long> {
+    Optional<WishlistItem> findByCustomerUserIdAndUnitId(Long customerUserId, String unitId);
+    Optional<WishlistItem> findByCustomerEmailIgnoreCaseAndUnitId(String customerEmail, String unitId);
+    List<WishlistItem> findByCustomerUserIdOrderByCreatedAtDesc(Long customerUserId);
+    List<WishlistItem> findByCustomerEmailIgnoreCaseOrderByCreatedAtDesc(String customerEmail);
+}

@@ -1,0 +1,332 @@
+import React, { useState } from 'react';
+import { View, Text, TouchableOpacity, TextInput } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useApp } from '../../context/AppContext';
+import { createOperationHeadEmployee } from '../../api/authApi';
+
+import {
+  ManagerScreen,
+  Card,
+  FieldRow,
+  ActionTile,
+  COLORS,
+  styles,
+} from './TMCommon';
+
+function isValidEmail(value) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
+}
+
+function cleanPhone(value) {
+  return String(value || '').replace(/\D/g, '').slice(-10);
+}
+
+function normalizeCreatedEmployee(employee, fallback) {
+  const id = String(employee?.employeeId || employee?.id || fallback.employeeId || Date.now());
+  return {
+    ...employee,
+    id,
+    employeeId: id,
+    name: employee?.name || fallback.name,
+    employeeName: employee?.name || fallback.name,
+    fullName: employee?.name || fallback.name,
+    email: employee?.email || fallback.email,
+    employeeEmail: employee?.email || fallback.email,
+    phone: employee?.phone || employee?.mobileNumber || fallback.phone,
+    mobile: employee?.mobile || employee?.mobileNumber || fallback.phone,
+    role: 'CRM Executive',
+    roleLabel: employee?.roleLabel || 'CRM Executive',
+    department: employee?.department || 'CRM Executive',
+    designation: employee?.designation || 'CRM Executive',
+    branch: employee?.branch || 'Main Branch',
+    status: employee?.status || 'Active',
+    active: true,
+    password: '',
+    temporaryPassword: '',
+    mustChangePassword: true,
+    createdBy: 'CRM Manager',
+    managerRole: 'CRM Manager',
+    createdAt: employee?.createdAt || new Date().toISOString(),
+  };
+}
+
+export default function AddExecutiveScreen({ navigation }) {
+  const app = useApp();
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [createdEmployee, setCreatedEmployee] = useState(null);
+  const [error, setError] = useState('');
+  const [creating, setCreating] = useState(false);
+
+  const handleCreate = async () => {
+    const name = fullName.trim();
+    const mail = email.trim().toLowerCase();
+    const mobile = cleanPhone(phone);
+
+    if (!name || !mail || !mobile) {
+      setError('Please fill Full Name, Email, and Phone Number.');
+      return;
+    }
+
+    if (!isValidEmail(mail)) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+
+    if (mobile.length !== 10) {
+      setError('Please enter a valid 10 digit mobile number.');
+      return;
+    }
+
+    setCreating(true);
+    setError('');
+
+    try {
+      const result = await createOperationHeadEmployee({
+        name,
+        mobileNumber: mobile,
+        email: mail,
+        role: 'CRM Executive',
+        department: 'CRM Executive',
+        designation: 'CRM Executive',
+        branch: 'Main Branch',
+      });
+
+      if (!result.ok) {
+        setError(result.message || 'Unable to create employee right now.');
+        return;
+      }
+
+      const serverEmployee = result.data?.employee || {};
+      const employee = normalizeCreatedEmployee(serverEmployee, { name, email: mail, phone: mobile });
+
+      if (app?.createEmployee) {
+        try {
+          await app.createEmployee(employee);
+        } catch (storeError) {
+          // Backend already created employee. Avoid blocking success UI for local store error.
+        }
+      }
+
+      setCreatedEmployee(employee);
+      setFullName('');
+      setEmail('');
+      setPhone('');
+    } catch (createError) {
+      setError(createError?.message || 'Unable to create employee right now.');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  return (
+    <ManagerScreen
+      navigation={navigation}
+      title="Add Executive"
+      subtitle="Create a CRM Executive and send login credentials to email."
+      active="Team"
+      showBack
+    >
+      <Card>
+        <FormInput icon="person-outline" label="Full Name" value={fullName} setValue={setFullName} />
+        <FormInput icon="mail-outline" label="Email" value={email} setValue={setEmail} keyboardType="email-address" autoCapitalize="none" />
+        <FormInput icon="call-outline" label="Phone Number" value={phone} setValue={setPhone} keyboardType="phone-pad" />
+        <FieldRow icon="briefcase-outline" label="Role" value="CRM Executive" color={COLORS.green} />
+      </Card>
+
+      <Card>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+          <View style={[styles.smallIcon, { backgroundColor: COLORS.softPurple }]}>
+            <Ionicons name="shield-checkmark-outline" size={18} color={COLORS.purple} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.sectionTitle}>Email Login Credentials</Text>
+            <Text style={{ color: COLORS.muted, fontWeight: '600' }}>
+              Temporary password is generated by backend and sent to employee email.
+            </Text>
+          </View>
+        </View>
+
+        <CredentialRow
+          icon="id-card-outline"
+          label="Employee ID"
+          value={createdEmployee?.employeeId || createdEmployee?.id || 'Will be generated on create'}
+        />
+        <CredentialRow
+          icon="mail-outline"
+          label="Login Email"
+          value={createdEmployee?.email || 'Employee email'}
+        />
+        <CredentialRow
+          icon="lock-closed-outline"
+          label="Password"
+          value={createdEmployee ? 'Sent to email' : 'Will be sent to email'}
+        />
+      </Card>
+
+      <Card>
+        <Text style={styles.sectionTitle}>Access</Text>
+        <Text style={{ color: COLORS.muted, fontWeight: '600', marginBottom: 10 }}>
+          This executive can access only assigned work modules.
+        </Text>
+
+        <View style={{ flexDirection: 'row' }}>
+          <ActionTile icon="document-text-outline" label="Tasks" bg={COLORS.softRed} color={COLORS.red} />
+          <ActionTile icon="cloud-upload-outline" label="Work Submission" bg={COLORS.softBlue} color={COLORS.blue} />
+        </View>
+        <View style={{ flexDirection: 'row' }}>
+          <ActionTile icon="calendar-outline" label="Leave Apply" bg={COLORS.softGreen} color={COLORS.green} />
+          <ActionTile icon="warning-outline" label="Issue Raise" bg={COLORS.softOrange} color={COLORS.orange} />
+        </View>
+      </Card>
+
+      <TouchableOpacity
+        activeOpacity={0.85}
+        style={[styles.primaryButton, creating && { opacity: 0.55 }]}
+        onPress={handleCreate}
+        disabled={creating}
+      >
+        <Ionicons name={creating ? 'hourglass-outline' : 'person-add-outline'} size={20} color={COLORS.white} />
+        <Text style={styles.primaryButtonText}>{creating ? 'Creating Employee...' : 'Create Employee'}</Text>
+      </TouchableOpacity>
+
+      {!!error ? (
+        <View
+          style={{
+            backgroundColor: '#FFE7E5',
+            borderColor: '#F4B6B4',
+            borderWidth: 1,
+            borderRadius: 12,
+            padding: 12,
+            marginBottom: 14,
+          }}
+        >
+          <Text style={{ color: COLORS.red, fontWeight: '800' }}>{error}</Text>
+        </View>
+      ) : null}
+
+      {createdEmployee ? (
+        <View
+          style={{
+            backgroundColor: COLORS.white,
+            borderColor: '#CBEFD9',
+            borderWidth: 1,
+            borderRadius: 18,
+            padding: 14,
+            marginBottom: 14,
+            shadowColor: '#0F172A',
+            shadowOpacity: 0.04,
+            shadowRadius: 10,
+            shadowOffset: { width: 0, height: 4 },
+            elevation: 2,
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+            <View style={[styles.smallIcon, { backgroundColor: COLORS.softGreen }]}>
+              <Ionicons name="checkmark-circle" size={18} color={COLORS.green} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: COLORS.navy, fontWeight: '900', fontSize: 15 }}>
+                Employee created successfully
+              </Text>
+              <Text style={{ color: COLORS.muted, fontWeight: '600', fontSize: 12, marginTop: 2 }}>
+                Login email and temporary password were sent to the employee email.
+              </Text>
+            </View>
+          </View>
+
+          <View style={{ backgroundColor: COLORS.softGreen, borderRadius: 14, padding: 12 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
+              <Text style={{ color: COLORS.navy, fontWeight: '800' }}>Employee ID</Text>
+              <Text style={{ color: COLORS.green, fontWeight: '900' }}>
+                {createdEmployee.employeeId || createdEmployee.id}
+              </Text>
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
+              <Text style={{ color: COLORS.navy, fontWeight: '800' }}>Login Email</Text>
+              <Text style={{ color: COLORS.green, fontWeight: '900' }}>{createdEmployee.email}</Text>
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={{ color: COLORS.navy, fontWeight: '800' }}>Password</Text>
+              <Text style={{ color: COLORS.green, fontWeight: '900' }}>Sent to email</Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={[styles.primaryButton, { marginTop: 12, marginBottom: 0, backgroundColor: COLORS.green }]}
+            onPress={() =>
+              navigation.navigate('TMExecutiveList', {
+                highlightEmployeeId: createdEmployee.employeeId || createdEmployee.id,
+              })
+            }
+          >
+            <Text style={styles.primaryButtonText}>Go to Executive List</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
+
+      <View
+        style={{
+          backgroundColor: COLORS.softBlue,
+          borderColor: '#CDE6FF',
+          borderWidth: 1,
+          borderRadius: 12,
+          padding: 12,
+          flexDirection: 'row',
+          alignItems: 'center',
+          marginBottom: 14,
+        }}
+      >
+        <Ionicons name="information-circle" size={20} color={COLORS.blue} />
+        <Text style={{ color: COLORS.navy, fontWeight: '700', marginLeft: 8, flex: 1 }}>
+          Employee must reset password on first login after receiving email credentials.
+        </Text>
+      </View>
+    </ManagerScreen>
+  );
+}
+
+function FormInput({ icon, label, value, setValue, keyboardType = 'default', autoCapitalize = 'sentences' }) {
+  return (
+    <View style={styles.fieldRow}>
+      <View style={[styles.smallIcon, { backgroundColor: COLORS.softBlue }]}>
+        <Ionicons name={icon} size={18} color={COLORS.blue} />
+      </View>
+
+      <View style={{ flex: 1 }}>
+        <Text style={styles.fieldLabel}>{label}</Text>
+        <TextInput
+          value={value}
+          onChangeText={setValue}
+          placeholder={`Enter ${label.toLowerCase()}`}
+          placeholderTextColor="#9AA6B8"
+          keyboardType={keyboardType}
+          autoCapitalize={autoCapitalize}
+          style={{
+            height: 42,
+            borderWidth: 1,
+            borderColor: COLORS.line,
+            borderRadius: 11,
+            paddingHorizontal: 12,
+            color: COLORS.text,
+            fontWeight: '700',
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+function CredentialRow({ icon, label, value }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderTopWidth: 1, borderTopColor: COLORS.line }}>
+      <View style={[styles.smallIcon, { backgroundColor: COLORS.softPurple }]}>
+        <Ionicons name={icon} size={18} color={COLORS.purple} />
+      </View>
+      <Text style={{ flex: 1, color: COLORS.muted, fontWeight: '800' }}>{label}</Text>
+      <Text style={{ color: COLORS.navy, fontWeight: '900', fontSize: 14, textAlign: 'right', maxWidth: 180 }}>{value}</Text>
+    </View>
+  );
+}

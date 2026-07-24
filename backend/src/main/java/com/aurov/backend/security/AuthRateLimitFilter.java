@@ -1,0 +1,8 @@
+package com.aurov.backend.security;
+import jakarta.servlet.*;import jakarta.servlet.http.*;import org.springframework.http.MediaType;import org.springframework.stereotype.Component;import org.springframework.web.filter.OncePerRequestFilter;import java.io.IOException;import java.time.*;import java.util.concurrent.*;
+@Component public class AuthRateLimitFilter extends OncePerRequestFilter {
+ private static final int MAX_ATTEMPTS=12;private static final Duration WINDOW=Duration.ofMinutes(10);private final ConcurrentHashMap<String,Bucket> buckets=new ConcurrentHashMap<>();
+ @Override protected boolean shouldNotFilter(HttpServletRequest r){String p=r.getRequestURI();return !("POST".equalsIgnoreCase(r.getMethod())&&(p.equals("/api/auth/login")||p.contains("otp")||p.contains("forgot-password")));}
+ @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain)throws ServletException,IOException{String key=(req.getRemoteAddr()==null?"unknown":req.getRemoteAddr())+"|"+req.getRequestURI();Instant now=Instant.now();Bucket b=buckets.compute(key,(k,v)->v==null||Duration.between(v.started,now).compareTo(WINDOW)>=0?new Bucket(now,1):new Bucket(v.started,v.count+1));if(b.count>MAX_ATTEMPTS){res.setStatus(429);res.setContentType(MediaType.APPLICATION_JSON_VALUE);res.getWriter().write("{\"success\":false,\"message\":\"Too many authentication attempts. Please try again later.\"}");return;}chain.doFilter(req,res);if(buckets.size()>5000)buckets.entrySet().removeIf(e->Duration.between(e.getValue().started,now).compareTo(WINDOW)>=0);}
+ private record Bucket(Instant started,int count){}
+}

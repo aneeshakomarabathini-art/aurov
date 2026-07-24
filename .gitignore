@@ -1,0 +1,17 @@
+node_modules/
+.expo/
+dist/
+web-build/
+.env
+.env.local
+*.log
+.DS_Store
+Thumbs.db
+
+backend/.env
+backend/target/
+backend/uploads/*
+!backend/uploads/.gitkeep
+!backend/uploads/booking-documents/
+backend/uploads/booking-documents/*
+!backend/uploads/booking-documents/.gitkeep
