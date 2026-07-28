@@ -21,7 +21,7 @@ const webHost = typeof window !== 'undefined' && window.location?.hostname
   ? window.location.hostname
   : 'localhost';
 const DEFAULT_BASE_URL = Platform.select({
-  android: 'http://10.0.2.2:8083',
+  android: 'http://13.202.19.200:8083',
   ios: 'http://localhost:8083',
   web: `http://${webHost}:8083`,
   default: 'http://localhost:8083',
